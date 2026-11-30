@@ -5,8 +5,8 @@ resource "azurerm_role_definition" "container_app_secrets" {
 
   permissions {
     actions = [
-      "Microsoft.App/jobs/listSecrets/action",
-      "Microsoft.App/containerApps/listSecrets/action"
+      "Microsoft.App/containerApps/listSecrets/action",
+      "Microsoft.App/jobs/listSecrets/action"
     ]
   }
 }
