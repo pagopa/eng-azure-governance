@@ -37,6 +37,7 @@ jobs:
           - python-dependencies
           - python-static-analysis
           - python-lint
+          - python-typecheck
           - gatekeeper-policy-tests
     steps:
       - name: 📥 Checkout repository
@@ -87,6 +88,14 @@ jobs:
       - name: 📦 Install Ruff
         if: matrix.leaf == 'python-lint'
         run: python3 -m pip install ruff==0.15.11
+
+      - name: 📦 Install Pyright
+        if: matrix.leaf == 'python-typecheck'
+        run: |
+          node --version
+          python3 -m pip install --require-hashes -r src/comitato/comitato_azure_retirements_v2/requirements.txt
+          python3 -m pip install pyright==1.1.403
+          python3 -m pip check
 
       - name: 🔎 Run static validation
         env:
