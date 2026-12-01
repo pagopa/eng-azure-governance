@@ -14,7 +14,11 @@ from ..adapters.azure.azure_auth import AzureCliTokenProvider
 from ..adapters.azure.resource_graph_api import ResourceGraphApiSource
 from ..adapters.azure.resource_health_api import ResourceHealthApiSource
 from ..adapters.azure.subscription_api import SubscriptionApiSource
+from ..adapters.azure.service_health_evidence import (
+    AzureServiceHealthEvidenceSource,
+)
 from ..adapters.filesystem.arm_cache import ArmResponseCache
+from ..adapters.filesystem import committee_yaml
 from ..adapters.filesystem.platform_catalog_yaml import YamlPlatformCatalogSource
 from ..adapters.filesystem.publication import FilesystemAtomicPublicationStore
 from ..config import RuntimeConfig
@@ -85,6 +89,9 @@ def build_application(
             AzureAdvisorEnrichmentSource(metadata_source, resource_graph_source),
         ),
         resource_graph_source=resource_graph_source,
+        service_health_evidence_source=AzureServiceHealthEvidenceSource(
+            resource_graph_source
+        ),
         service_health_source=overrides.get(
             "service_health_source",
             ResourceHealthApiSource(
@@ -103,6 +110,7 @@ def build_application(
         run_id_factory=overrides.get("run_id_factory", UuidRunIdFactory()),
         observer=runtime_observer,
         committee_yaml_path=config.committee_yaml_path,
+        committee_store=committee_yaml,
     )
 
 

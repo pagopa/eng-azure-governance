@@ -3,11 +3,46 @@ from __future__ import annotations
 import json
 from dataclasses import dataclass
 from typing import Any, Callable, Mapping
+from enum import StrEnum
 
 from ..contracts.model import EncodedArtifact
 from ..domain.diagnostics import Diagnostic
 from ..domain.execution import RunContext
 from ..reports.catalog import SelectedReportClosure
+
+
+class PublicationState(StrEnum):
+    DRAFT = "draft"
+    STAGED = "staged"
+    SWAPPED_EXPORTS = "swapped_exports"
+    SWAPPED_SUPPORT = "swapped_support"
+    COMMITTED = "committed"
+    ROLLED_BACK = "rolled_back"
+    CLEANUP_WARNING = "cleanup_warning"
+
+
+PUBLICATION_TRANSITIONS: dict[PublicationState, frozenset[PublicationState]] = {
+    PublicationState.DRAFT: frozenset({PublicationState.STAGED}),
+    PublicationState.STAGED: frozenset(
+        {PublicationState.SWAPPED_EXPORTS, PublicationState.ROLLED_BACK}
+    ),
+    PublicationState.SWAPPED_EXPORTS: frozenset(
+        {PublicationState.SWAPPED_SUPPORT, PublicationState.ROLLED_BACK}
+    ),
+    PublicationState.SWAPPED_SUPPORT: frozenset(
+        {PublicationState.COMMITTED, PublicationState.ROLLED_BACK}
+    ),
+    PublicationState.COMMITTED: frozenset({PublicationState.CLEANUP_WARNING}),
+    PublicationState.ROLLED_BACK: frozenset({PublicationState.CLEANUP_WARNING}),
+    PublicationState.CLEANUP_WARNING: frozenset(),
+}
+
+
+def validate_publication_transition(
+    current: PublicationState,
+    target: PublicationState,
+) -> bool:
+    return target in PUBLICATION_TRANSITIONS[current]
 
 
 @dataclass(frozen=True, slots=True)

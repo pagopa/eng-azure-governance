@@ -9,7 +9,7 @@ from typing import Any
 
 from ...acquisition.evidence import ObservationAccounting
 from ...acquisition.model import SourceAcquisition
-from ...application.orchestration_errors import (
+from ...domain.errors import (
     ApplicationError,
     ContractValidationError,
 )
@@ -152,7 +152,11 @@ def _collection_subscription(record: Any, event: Mapping[str, Any]) -> str:
 
 
 def _inventory_lookup(
-    inventory: Mapping[str, Mapping[str, Any]] | tuple[object, ...], key: str
+    inventory: Mapping[
+        str,
+        Mapping[str, Any] | tuple[Mapping[str, Any], ...],
+    ],
+    key: str,
 ) -> tuple[Mapping[str, Any], bool]:
     if not isinstance(inventory, Mapping):
         return {}, False

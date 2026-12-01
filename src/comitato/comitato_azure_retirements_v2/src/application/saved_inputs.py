@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import asdict, is_dataclass
+from dataclasses import fields, is_dataclass
 from typing import Any
 
 from ..acquisition.evidence import ObservationAccounting, SourceRecord
@@ -17,7 +17,9 @@ from ..domain.platforms import (
 
 def json_safe(value: Any) -> Any:
     if is_dataclass(value):
-        return json_safe(asdict(value))
+        return {
+            field.name: json_safe(getattr(value, field.name)) for field in fields(value)
+        }
     if isinstance(value, Mapping):
         return {str(key): json_safe(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):

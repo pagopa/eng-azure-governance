@@ -9,6 +9,7 @@ from collections.abc import Callable, Mapping
 from datetime import datetime, timezone
 from pathlib import Path
 from threading import RLock
+from types import TracebackType
 from typing import Any
 from urllib.parse import urlsplit, urlunsplit
 
@@ -75,9 +76,16 @@ class _UtcFormatter(logging.Formatter):
     )
 
     def formatException(
-        self, exc_info: tuple[type[BaseException], BaseException, Any]
+        self,
+        ei: tuple[
+            type[BaseException] | None,
+            BaseException | None,
+            TracebackType | None,
+        ],
     ) -> str:
-        return _redact_free_text(super().formatException(exc_info))
+        if ei[0] is None or ei[1] is None:
+            return ""
+        return _redact_free_text(super().formatException((ei[0], ei[1], ei[2])))
 
 
 class TextRunLogger:

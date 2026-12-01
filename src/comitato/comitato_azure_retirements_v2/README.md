@@ -1,5 +1,8 @@
 # Azure Retirements v2
 
+Architecture notes and agent navigation live in
+[ARCHITECTURE.md](ARCHITECTURE.md) and [AGENTS.md](AGENTS.md).
+
 This command acquires or reuses saved Azure responses and publishes one validated
 monthly report bundle. The default selector is `all`; use `--report`
 with `advisor`, `service-health`, `aggregate`, or `slides` to publish one

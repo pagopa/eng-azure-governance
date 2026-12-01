@@ -141,8 +141,18 @@ def _unique_values(
 
 
 @dataclass(frozen=True, slots=True)
-class AggregateRecord(Mapping[str, str]):
+class AggregateRecord:
     values: tuple[tuple[str, str], ...]
+
+    def get(self, key: str, default: str = "") -> str:
+        value = dict(self.values).get(key)
+        return default if value is None else value
+
+    def keys(self) -> tuple[str, ...]:
+        return tuple(key for key, _ in self.values)
+
+    def items(self) -> tuple[tuple[str, str], ...]:
+        return self.values
 
     @classmethod
     def from_mapping(cls, row: Mapping[str, Any]) -> "AggregateRecord":

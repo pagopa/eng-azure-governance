@@ -47,33 +47,41 @@ class SourceEventKey:
 class SourceEvent:
     """All normalized rows that share one authoritative source identity."""
 
-    key: SourceEventKey | tuple[str, str]
+    key: SourceEventKey
     source: str
     record_ref: str = ""
     row: Mapping[str, Any] = field(default_factory=dict)
     records: tuple[Mapping[str, Any], ...] = ()
 
-    def __post_init__(self) -> None:
-        key = (
-            self.key
-            if isinstance(self.key, SourceEventKey)
-            else SourceEventKey(*self.key)
+    def __init__(
+        self,
+        key: SourceEventKey | tuple[str, str],
+        source: str,
+        record_ref: str = "",
+        row: Mapping[str, Any] | None = None,
+        records: tuple[Mapping[str, Any], ...] = (),
+    ) -> None:
+        normalized_key = (
+            key if isinstance(key, SourceEventKey) else SourceEventKey(*key)
         )
-        source = _text(self.source).casefold()
-        if source != key.source:
+        normalized_source = _text(source).casefold()
+        if normalized_source != normalized_key.source:
             raise ValueError("source-event source does not match its key")
-        rows = self.records or ((self.row,) if self.row else ())
+        normalized_row = row or {}
+        rows = records or ((normalized_row,) if normalized_row else ())
         rows = tuple(rows)
-        if rows and not self.row:
+        if rows and not normalized_row:
             object.__setattr__(self, "row", rows[0])
-        object.__setattr__(self, "key", key)
-        object.__setattr__(self, "source", source)
+        else:
+            object.__setattr__(self, "row", normalized_row)
+        object.__setattr__(self, "key", normalized_key)
+        object.__setattr__(self, "source", normalized_source)
         object.__setattr__(
             self,
             "record_ref",
-            _text(self.record_ref) or _text(rows[0].get("raw_record_ref"))
+            _text(record_ref) or _text(rows[0].get("raw_record_ref"))
             if rows
-            else _text(self.record_ref),
+            else _text(record_ref),
         )
         object.__setattr__(self, "records", rows)
 
@@ -99,16 +107,20 @@ class AggregateId:
 
 @dataclass(frozen=True, slots=True)
 class AggregateMembership:
-    source_event_key: SourceEventKey | tuple[str, str]
+    source_event_key: SourceEventKey
     raw_record_refs: tuple[str, ...]
 
-    def __post_init__(self) -> None:
+    def __init__(
+        self,
+        source_event_key: SourceEventKey | tuple[str, str],
+        raw_record_refs: tuple[str, ...],
+    ) -> None:
         key = (
-            self.source_event_key
-            if isinstance(self.source_event_key, SourceEventKey)
-            else SourceEventKey(*self.source_event_key)
+            source_event_key
+            if isinstance(source_event_key, SourceEventKey)
+            else SourceEventKey(*source_event_key)
         )
-        refs = tuple(sorted({_text(ref) for ref in self.raw_record_refs if _text(ref)}))
+        refs = tuple(sorted({_text(ref) for ref in raw_record_refs if _text(ref)}))
         if not refs:
             raise ValueError("aggregate membership requires a raw record reference")
         object.__setattr__(self, "source_event_key", key)
@@ -116,20 +128,13 @@ class AggregateMembership:
 
     @property
     def key(self) -> SourceEventKey:
-        return self.source_event_key  # type: ignore[return-value]
+        return self.source_event_key
 
 
 def aggregate_id_for(keys: tuple[SourceEventKey, ...]) -> AggregateId:
     """Hash one stable source anchor using an unambiguous length-delimited encoding."""
 
-    normalized = tuple(
-        sorted(
-            {
-                key if isinstance(key, SourceEventKey) else SourceEventKey(*key)
-                for key in keys
-            }
-        )
-    )
+    normalized = tuple(sorted(set(keys)))
     if not normalized:
         raise ValueError("aggregate identity requires at least one source-event key")
     anchor = next((key for key in normalized if key.source == "advisor"), normalized[0])

@@ -15,6 +15,7 @@ from .date_presentation import (
     detect_slash_date_style,
     format_italian_date_text,
 )
+from ._base import TsvContract
 from .model import Artifact, EncodedArtifact
 
 HEADER = (
@@ -312,8 +313,18 @@ def _impact_scope(rows: tuple[Mapping[str, str], ...]) -> dict[str, Any]:
 
 
 @dataclass(frozen=True, slots=True)
-class SlideRecord(Mapping[str, str]):
+class SlideRecord:
     values: tuple[tuple[str, str], ...]
+
+    def get(self, key: str, default: str = "") -> str:
+        value = dict(self.values).get(key)
+        return default if value is None else value
+
+    def keys(self) -> tuple[str, ...]:
+        return tuple(key for key, _ in self.values)
+
+    def items(self) -> tuple[tuple[str, str], ...]:
+        return self.values
 
     @classmethod
     def from_group(
@@ -412,12 +423,21 @@ class SlideRecord(Mapping[str, str]):
         return len(self.values)
 
 
-class SlidesV1Contract:
+class SlidesV1Contract(TsvContract[SlideRecord]):
     name = "slides"
     header = HEADER
     path = "03_azure_retirements_slide.xlsx"
     companion_path = None
     schema_version = 1
+
+    def __init__(self) -> None:
+        super().__init__(
+            name=self.name,
+            header=self.header,
+            path=self.path,
+            companion_path=self.companion_path,
+            schema_version=self.schema_version,
+        )
 
     def empty_artifact(self, context) -> Artifact[SlideRecord]:
         return Artifact(
@@ -431,6 +451,8 @@ class SlidesV1Contract:
         output = BytesIO()
         try:
             worksheet = workbook.active
+            if worksheet is None:
+                raise ValueError("slide workbook must contain a worksheet")
             worksheet.title = "Azure Retirements"
             worksheet.append(self.header)
             committee_date_style = detect_slash_date_style(
@@ -473,11 +495,14 @@ class SlidesV1Contract:
         try:
             if len(workbook.worksheets) != 1:
                 raise ValueError("slide workbook must contain one worksheet")
-            rows = iter(workbook.active.iter_rows(values_only=True))
+            worksheet = workbook.active
+            if worksheet is None:
+                raise ValueError("slide workbook must contain a worksheet")
+            rows = iter(worksheet.iter_rows(values_only=True))
             header = tuple("" if value is None else str(value) for value in next(rows))
             if header != self.header:
                 raise ValueError("invalid slide workbook header")
-            records = tuple(
+            records: tuple[Mapping[str, str], ...] = tuple(
                 dict(
                     zip(
                         self.header,

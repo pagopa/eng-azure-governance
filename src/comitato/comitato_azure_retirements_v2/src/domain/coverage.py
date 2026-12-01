@@ -8,7 +8,7 @@ from .platforms import PlatformCatalogSnapshot, SubscriptionId
 
 def validate_platform_coverage(
     scope_subscription_ids: Iterable[str] | object,
-    records: Iterable[Mapping[str, str]] | object,
+    records: Iterable[object] | object,
     catalog: PlatformCatalogSnapshot,
     *,
     report: str = "all",
@@ -19,7 +19,13 @@ def validate_platform_coverage(
     references: dict[str, set[str]] = {}
     names: dict[str, set[str]] = {}
     required: set[str] = set()
-    for raw_id in scope_subscription_ids:
+    scope_ids: Iterable[str] = (
+        scope_subscription_ids
+        if isinstance(scope_subscription_ids, Iterable)
+        and not isinstance(scope_subscription_ids, (str, bytes))
+        else ()
+    )
+    for raw_id in scope_ids:
         try:
             required.add(SubscriptionId(raw_id).value)
         except (ValueError, AttributeError):

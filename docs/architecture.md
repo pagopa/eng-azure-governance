@@ -1,5 +1,8 @@
 # Architecture
 
+The Azure Retirement v2 component has a local architecture and agent guide:
+[src/comitato/comitato_azure_retirements_v2/ARCHITECTURE.md](../src/comitato/comitato_azure_retirements_v2/ARCHITECTURE.md).
+
 - Serves: PUR, PRI-03
 
 ## 1. Purpose

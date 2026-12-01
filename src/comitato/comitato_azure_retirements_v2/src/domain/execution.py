@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import date, datetime
-from enum import Enum
+from enum import Enum, StrEnum
 
 
 class ReportSelector(str, Enum):
@@ -11,6 +11,43 @@ class ReportSelector(str, Enum):
     SERVICE_HEALTH = "service-health"
     AGGREGATE = "aggregate"
     SLIDES = "slides"
+
+
+class RunStage(StrEnum):
+    RUN_STARTED = "run_started"
+    SCOPE_RESOLVED = "scope_resolved"
+    CATALOG_LOADED = "catalog_loaded"
+    ACQUISITION_STARTED = "acquisition_started"
+    ACQUISITION_COMPLETED = "acquisition_completed"
+    ARTIFACTS_PREPARED = "artifacts_prepared"
+    PUBLICATION_STARTED = "publication_started"
+    PUBLICATION_COMPLETED = "publication_completed"
+    PUBLISHED = "published"
+    FAILED = "failed"
+
+
+RUN_STAGE_TRANSITIONS: dict[RunStage, frozenset[RunStage]] = {
+    RunStage.RUN_STARTED: frozenset(
+        {RunStage.RUN_STARTED, RunStage.SCOPE_RESOLVED, RunStage.FAILED}
+    ),
+    RunStage.SCOPE_RESOLVED: frozenset({RunStage.CATALOG_LOADED, RunStage.FAILED}),
+    RunStage.CATALOG_LOADED: frozenset({RunStage.ACQUISITION_STARTED, RunStage.FAILED}),
+    RunStage.ACQUISITION_STARTED: frozenset(
+        {RunStage.ACQUISITION_COMPLETED, RunStage.FAILED}
+    ),
+    RunStage.ACQUISITION_COMPLETED: frozenset(
+        {RunStage.ARTIFACTS_PREPARED, RunStage.FAILED}
+    ),
+    RunStage.ARTIFACTS_PREPARED: frozenset(
+        {RunStage.PUBLICATION_STARTED, RunStage.FAILED}
+    ),
+    RunStage.PUBLICATION_STARTED: frozenset(
+        {RunStage.PUBLICATION_COMPLETED, RunStage.FAILED}
+    ),
+    RunStage.PUBLICATION_COMPLETED: frozenset({RunStage.PUBLISHED, RunStage.FAILED}),
+    RunStage.PUBLISHED: frozenset(),
+    RunStage.FAILED: frozenset(),
+}
 
 
 @dataclass(frozen=True, slots=True)
@@ -87,5 +124,6 @@ class RunContext:
     def __post_init__(self) -> None:
         if self.created_at.tzinfo is None or self.created_at.utcoffset() is None:
             raise ValueError("created_at must be UTC-aware")
-        if self.created_at.utcoffset().total_seconds() != 0:
+        offset = self.created_at.utcoffset()
+        if offset is None or offset.total_seconds() != 0:
             raise ValueError("created_at must be UTC-aware")

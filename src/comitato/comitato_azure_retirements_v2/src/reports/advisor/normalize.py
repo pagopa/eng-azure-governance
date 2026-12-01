@@ -9,7 +9,7 @@ from typing import Any
 
 from ...acquisition.evidence import ObservationAccounting
 from ...acquisition.model import SourceAcquisition
-from ...application.orchestration_errors import (
+from ...domain.errors import (
     ApplicationError,
     ContractValidationError,
 )

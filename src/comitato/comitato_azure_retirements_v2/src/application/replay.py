@@ -20,7 +20,10 @@ from ..domain.execution import (
 from ..publication.model import PublicationCandidate, RunResult
 from ..reports.advisor.normalize import prepare_advisor_report
 from ..reports.service_health.normalize import prepare_service_health_report
-from .orchestration import RetirementsApplication
+from .pipeline import (
+    prepare_artifacts,
+    validate_catalog_coverage,
+)
 from .saved_inputs import (
     acquisitions_from_saved_inputs,
     advisor_enrichments_from_saved_inputs,
@@ -119,14 +122,14 @@ def run_replay(config: RuntimeConfig, application: Any) -> RunResult:
             for selector in (ReportSelector.ADVISOR, ReportSelector.SERVICE_HEALTH)
             if selector in prepared_by_selector
         ]
-        RetirementsApplication.validate_catalog_coverage(
+        validate_catalog_coverage(
             context.scope.subscription_ids,
             selected_acquisitions,
             catalog,
             report=selector.value,
             run_id=context.run_id,
         )
-        artifacts, slide_selection = RetirementsApplication.prepare_artifacts(
+        artifacts, slide_selection = prepare_artifacts(
             context,
             selected_acquisitions,
             prepared_by_selector,

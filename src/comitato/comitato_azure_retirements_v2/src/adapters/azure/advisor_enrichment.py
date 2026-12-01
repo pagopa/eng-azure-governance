@@ -6,14 +6,11 @@ import re
 from collections.abc import Mapping, Sequence
 from typing import Any
 
+from ...domain.errors import AdvisorEnrichmentError
 from ...domain.evidence import AdvisorEnrichments, EnrichmentValue
 from ...domain.execution import RunContext
 from .advisor_metadata_api import AdvisorMetadataApiSource
 from .resource_graph_api import ResourceGraphApiSource
-
-
-class AdvisorEnrichmentError(RuntimeError):
-    """Raised when Advisor enrichment cannot be acquired or indexed safely."""
 
 
 def _mapping(value: Any) -> Mapping[str, Any]:

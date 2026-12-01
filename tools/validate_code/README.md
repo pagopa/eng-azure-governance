@@ -27,19 +27,21 @@ launcher uses `PYTHON_BIN` when set, otherwise the existing retirement v2 venv,
 otherwise `python3`. It works from outside the repository. It does not install
 dependencies or create an environment automatically.
 
-Terraform, actionlint, ShellCheck, Ruff, and Gatekeeper gator must be available
-for their selected checks. Missing tools fail their units; they are not silently
-skipped. `TERRAFORM_BIN` may select an alternative Terraform executable.
+Terraform, actionlint, ShellCheck, Ruff, Node.js, Pyright, and Gatekeeper gator
+must be available for their selected checks. Missing tools fail their units;
+they are not silently skipped. `TERRAFORM_BIN` may select an alternative
+Terraform executable.
 
 ## Checks
 
 Static leaves are `actionlint`, `shell-static-analysis`, `python-dependencies`,
-`python-static-analysis`, `python-lint`, and `gatekeeper-policy-tests`. They use
-Azure's workflow syntax, Bash syntax and ShellCheck warning checks,
-selected-environment `pip check`, Python compilation, the non-mutating Ruff checks
-corresponding to the repository pre-commit rules, and offline Gatekeeper gator
-suites. Discovery excludes virtual environments, generated Terraform directories,
-dependency trees, and skill bundles.
+`python-static-analysis`, `python-lint`, `python-typecheck`, and
+`gatekeeper-policy-tests`. They use Azure's workflow syntax, Bash syntax and
+ShellCheck warning checks, selected-environment `pip check`, Python compilation,
+the non-mutating Ruff checks corresponding to the repository pre-commit rules,
+standard Pyright checking for `comitato_azure_retirements_v2`, and offline
+Gatekeeper gator suites. Discovery excludes virtual environments, generated
+Terraform directories, dependency trees, and skill bundles.
 
 `gatekeeper-policy-tests` requires `gator` on `PATH`. Its version must equal the
 pinned value in the repository root `.gator-version` (currently `3.23.1`); a

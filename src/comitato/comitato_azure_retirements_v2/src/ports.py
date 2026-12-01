@@ -3,13 +3,16 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass, field
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Protocol, TypeVar
 
-from .domain.evidence import AdvisorEnrichments
+from .acquisition.model import SourceAcquisition
+from .domain.evidence import AdvisorEnrichments, ServiceHealthSupplementalEvidence
 from .domain.execution import RunContext, RunRequest, Scope
+from .domain.platforms import PlatformCatalogSnapshot
 from .publication.model import PublicationCandidate, PublicationReceipt
 
-T = TypeVar("T")
+T = TypeVar("T", contravariant=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,7 +46,7 @@ class RunIdFactory(Protocol):
 
 
 class AdvisorSource(Protocol):
-    def acquire(self, context: RunContext) -> Any: ...
+    def acquire(self, context: RunContext) -> SourceAcquisition: ...
 
 
 class AdvisorEnrichmentSource(Protocol):
@@ -53,7 +56,38 @@ class AdvisorEnrichmentSource(Protocol):
 
 
 class ServiceHealthSource(Protocol):
-    def acquire(self, context: RunContext) -> Any: ...
+    def acquire(self, context: RunContext) -> SourceAcquisition: ...
+
+
+class ResourceGraphSource(Protocol):
+    def lookup_subscription_inventory(
+        self, context: RunContext
+    ) -> tuple[dict[str, Any], ...]: ...
+
+    def lookup_service_health_resources(
+        self, context: RunContext
+    ) -> tuple[dict[str, Any], ...]: ...
+
+    def lookup_resources(
+        self, context: RunContext, resource_ids: tuple[str, ...]
+    ) -> tuple[dict[str, Any], ...]: ...
+
+
+class ServiceHealthEvidenceSource(Protocol):
+    def collect(
+        self,
+        context: RunContext,
+        acquisition: SourceAcquisition,
+        catalog: Any,
+    ) -> ServiceHealthSupplementalEvidence: ...
+
+
+class CommitteeStore(Protocol):
+    def load(self, path: Path) -> dict[str, Any]: ...
+
+    def write(self, path: Path, value: Mapping[str, Any]) -> None: ...
+
+    def write_tsv(self, path: Path, value: Mapping[str, Any]) -> None: ...
 
 
 class SubscriptionScopeSource(Protocol):
@@ -61,7 +95,7 @@ class SubscriptionScopeSource(Protocol):
 
 
 class PlatformCatalogSource(Protocol):
-    def load(self) -> Any: ...
+    def load(self) -> PlatformCatalogSnapshot: ...
 
 
 class AtomicPublicationStore(Protocol):

@@ -79,19 +79,25 @@ def _health_tracking_ids(event: SourceEvent) -> set[str]:
 
 @dataclass(frozen=True, slots=True)
 class CorrelationEdge:
-    advisor_key: SourceEventKey | tuple[str, str]
-    service_health_key: SourceEventKey | tuple[str, str]
+    advisor_key: SourceEventKey
+    service_health_key: SourceEventKey
     basis: str
 
-    def __post_init__(self) -> None:
-        advisor = _key(self.advisor_key)
-        health = _key(self.service_health_key)
+    def __init__(
+        self,
+        advisor_key: SourceEventKey | tuple[str, str],
+        service_health_key: SourceEventKey | tuple[str, str],
+        basis: str,
+    ) -> None:
+        advisor = _key(advisor_key)
+        health = _key(service_health_key)
         if advisor.source != "advisor" or health.source != "service-health":
             raise ValueError("correlation edges must connect Advisor to Service Health")
-        if self.basis not in _BASES:
+        if basis not in _BASES:
             raise ValueError("unsupported correlation basis")
         object.__setattr__(self, "advisor_key", advisor)
         object.__setattr__(self, "service_health_key", health)
+        object.__setattr__(self, "basis", basis)
 
 
 @dataclass(frozen=True, slots=True)

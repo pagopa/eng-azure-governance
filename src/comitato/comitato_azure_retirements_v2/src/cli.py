@@ -30,7 +30,7 @@ def build_runtime_reporter(
 ) -> RuntimeReporter:
     if stderr_is_tty is None:
         stderr_is_tty = sys.stderr.isatty()
-    human_console = config.logging.output_format == "human" and stderr_is_tty
+    human_console = config.logging.output_format == "human" and bool(stderr_is_tty)
     runtime_root = config.logging.log_directory or RUNTIME_LOG_ROOT
     return RuntimeReporter(
         settings=config.logging,

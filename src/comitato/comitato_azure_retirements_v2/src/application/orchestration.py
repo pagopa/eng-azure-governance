@@ -1,26 +1,24 @@
 from __future__ import annotations
 
 import re
+import csv
+import io
+import json
 from collections.abc import Mapping
 from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 from ..acquisition.model import SourceAcquisition
 from ..acquisition.progress import download_scope, source_label
-from ..adapters.azure.advisor_enrichment import AdvisorEnrichmentError
-from ..adapters.filesystem import committee_yaml
-from ..contracts import (
-    AGGREGATE_V1,
-    SLIDES_V1,
-)
-from ..contracts.aggregate_v1 import build_aggregate
-from ..contracts.committee import merge as merge_committee
-from ..contracts.model import Artifact
-from ..contracts.slides_projection import SlideSelection, select_slides
-from ..domain.coverage import validate_platform_coverage
 from ..domain.diagnostics import Diagnostic
+from ..domain.errors import (
+    AdvisorEnrichmentError,
+    ApplicationError,
+)
 from ..domain.evidence import AdvisorEnrichments, ServiceHealthSupplementalEvidence
 from ..domain.execution import (
     CatalogIdentity,
@@ -29,8 +27,22 @@ from ..domain.execution import (
     RunContext,
     RunRequest,
 )
-from ..domain.platforms import PlatformCatalogSnapshot
-from ..ports import NullRunObserver, RunObserver, RuntimeEvent
+from ..ports import (
+    AdvisorEnrichmentSource,
+    AdvisorSource,
+    AtomicPublicationStore,
+    Clock,
+    CommitteeStore,
+    NullRunObserver,
+    PlatformCatalogSource,
+    ResourceGraphSource,
+    RunIdFactory,
+    RunObserver,
+    RuntimeEvent,
+    ServiceHealthEvidenceSource,
+    ServiceHealthSource,
+    SubscriptionScopeSource,
+)
 from ..publication.model import PublicationCandidate, PublicationError, RunResult
 from ..reports.advisor.normalize import prepare_advisor_report
 from ..reports.catalog import (
@@ -42,16 +54,15 @@ from ..reports.model import PreparedRawReport
 from ..reports.service_health.normalize import (
     prepare_service_health_report,
 )
-from .orchestration_errors import (
-    ApplicationError,
-    ContractValidationError,
-    PlatformCoverageError,
-)
 from .saved_inputs import (
     json_safe,
     saved_acquisition,
     saved_catalog,
     saved_service_health_evidence,
+)
+from .pipeline import (
+    prepare_artifacts as prepare_artifacts_pipeline,
+    validate_catalog_coverage as validate_catalog_coverage_pipeline,
 )
 
 
@@ -92,20 +103,77 @@ def _normalize_resource_id(resource_id: str) -> str:
     return re.sub(r"/+", "/", resource_id.strip()).casefold().rstrip("/")
 
 
+class _FallbackCommitteeStore:
+    def load(self, path: Path) -> dict[str, Any]:
+        if not path.exists():
+            return {}
+        value = yaml.safe_load(path.read_text(encoding="utf-8"))
+        return value if isinstance(value, dict) else {}
+
+    def write(self, path: Path, value: Mapping[str, Any]) -> None:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(
+            yaml.safe_dump(
+                dict(value),
+                allow_unicode=True,
+                sort_keys=False,
+            ),
+            encoding="utf-8",
+        )
+        self.write_tsv(path, value)
+
+    def write_tsv(self, path: Path, value: Mapping[str, Any]) -> None:
+        entries = [
+            (item_id, entry if isinstance(entry, Mapping) else {})
+            for item_id, entry in value.items()
+        ]
+        fields = sorted({field for _, entry in entries for field in entry})
+        stream = io.StringIO(newline="")
+        writer = csv.writer(stream, delimiter="\t", lineterminator="\n")
+        writer.writerow(("id_elemento", *fields))
+        for item_id, entry in sorted(entries):
+            cells = []
+            for key_name in fields:
+                cell = entry.get(key_name, "")
+                if isinstance(cell, (dict, list)):
+                    cells.append(
+                        json.dumps(
+                            cell,
+                            ensure_ascii=False,
+                            sort_keys=True,
+                            separators=(",", ":"),
+                        )
+                    )
+                else:
+                    cells.append(
+                        str(cell)
+                        .replace("\t", " ")
+                        .replace("\r", " ")
+                        .replace("\n", " ")
+                    )
+            writer.writerow((str(item_id), *cells))
+        path.with_suffix(".tsv").write_bytes(stream.getvalue().encode("utf-8"))
+
+
+FALLBACK_COMMITTEE_STORE = _FallbackCommitteeStore()
+
+
 @dataclass(slots=True)
 class RetirementsApplication:
-    scope_source: Any
-    catalog_source: Any
-    advisor_source: Any
-    service_health_source: Any
-    publication_store: Any
-    clock: Any
-    run_id_factory: Any
-    resource_graph_source: Any | None = None
+    scope_source: SubscriptionScopeSource
+    catalog_source: PlatformCatalogSource
+    advisor_source: AdvisorSource
+    service_health_source: ServiceHealthSource
+    publication_store: AtomicPublicationStore
+    clock: Clock
+    run_id_factory: RunIdFactory
+    resource_graph_source: ResourceGraphSource | None = None
     report_catalog: ReportCatalog = DEFAULT_REPORT_CATALOG
     observer: RunObserver = field(default_factory=NullRunObserver)
-    advisor_enrichment_source: Any | None = None
+    advisor_enrichment_source: AdvisorEnrichmentSource | None = None
     committee_yaml_path: Path | None = None
+    service_health_evidence_source: ServiceHealthEvidenceSource | None = None
+    committee_store: CommitteeStore | None = None
 
     def run(self, request: RunRequest) -> RunResult:
         report_closure = self.report_catalog.plan(request.selector)
@@ -209,6 +277,7 @@ class RetirementsApplication:
             report_closure,
             catalog,
             self.committee_yaml_path,
+            self.committee_store,
         )
         self._emit(
             "INFO",
@@ -228,7 +297,8 @@ class RetirementsApplication:
                 and slide_selection is not None
                 and slide_selection.committee_document is not None
             ):
-                committee_yaml.write(
+                committee_store = self.committee_store or FALLBACK_COMMITTEE_STORE
+                committee_store.write(
                     self.committee_yaml_path, slide_selection.committee_document
                 )
                 committee_write_completed = True
@@ -291,6 +361,12 @@ class RetirementsApplication:
     ) -> ServiceHealthSupplementalEvidence:
         if not acquisition.records:
             return ServiceHealthSupplementalEvidence()
+        if self.service_health_evidence_source is not None:
+            return self.service_health_evidence_source.collect(
+                context,
+                acquisition,
+                catalog,
+            )
         if self.resource_graph_source is None:
             raise ApplicationError(
                 "service-health supplemental evidence requires Resource Graph"
@@ -633,38 +709,13 @@ class RetirementsApplication:
         report: str,
         run_id: str,
     ) -> None:
-        records = tuple(
-            record for acquisition in acquisitions for record in acquisition.records
+        validate_catalog_coverage_pipeline(
+            subscription_ids,
+            acquisitions,
+            catalog,
+            report=report,
+            run_id=run_id,
         )
-        if callable(getattr(catalog, "lookup", None)):
-            result = validate_platform_coverage(
-                subscription_ids, records, catalog, report=report, run_id=run_id
-            )
-            if not result.is_valid:
-                raise PlatformCoverageError(result.diagnostics)
-            return
-
-        # Keep the narrow test/catalog port used by the earlier empty-run gate.
-        covered = set(getattr(catalog, "subscription_ids", ()))
-        required = set(subscription_ids)
-        for record in records:
-            raw_id = str(record.get("subscription_id", ""))
-            if raw_id:
-                required.add(raw_id)
-        missing = sorted(required - covered)
-        if missing:
-            raise PlatformCoverageError(
-                tuple(
-                    validate_platform_coverage(
-                        (item,),
-                        (),
-                        _empty_catalog_for_legacy_check(),
-                        report=report,
-                        run_id=run_id,
-                    ).diagnostics[0]
-                    for item in missing
-                )
-            )
 
     @staticmethod
     def prepare_artifacts(
@@ -674,78 +725,14 @@ class RetirementsApplication:
         report_closure: SelectedReportClosure,
         catalog: Any,
         committee_yaml_path: Path | None = None,
+        committee_store: CommitteeStore | None = None,
     ):
-        by_source = {
-            acquisition.receipt.source: acquisition for acquisition in acquisitions
-        }
-        selected = []
-        slide_selection: SlideSelection | None = None
-        aggregate: Artifact | None = None
-        if report_closure.publishes(ReportSelector.ADVISOR):
-            selected.extend(prepared_by_selector[ReportSelector.ADVISOR].artifacts)
-        if report_closure.publishes(ReportSelector.SERVICE_HEALTH):
-            selected.extend(
-                prepared_by_selector[ReportSelector.SERVICE_HEALTH].artifacts
-            )
-        if report_closure.requires(ReportSelector.AGGREGATE):
-            aggregate = AGGREGATE_V1.empty_artifact(context)
-            if any(acquisition.records for acquisition in acquisitions):
-                if not isinstance(catalog, PlatformCatalogSnapshot):
-                    raise ApplicationError(
-                        "aggregate requires a validated platform catalog snapshot"
-                    )
-
-                def records_for(source: str):
-                    acquisition = by_source.get(source)
-                    return acquisition if acquisition is not None else ()
-
-                aggregate_records = build_aggregate(
-                    records_for("advisor"),
-                    records_for("service-health"),
-                    context=context,
-                    catalog=catalog,
-                )
-                aggregate = Artifact(
-                    contract=aggregate.contract,
-                    schema_version=aggregate.schema_version,
-                    run_id=aggregate.run_id,
-                    records=aggregate_records,
-                )
-                checked = AGGREGATE_V1.validate(aggregate, context)
-                if not checked.is_valid:
-                    raise ContractValidationError(
-                        checked.diagnostics, "invalid aggregate contract"
-                    )
-            if report_closure.publishes(ReportSelector.AGGREGATE):
-                selected.append(AGGREGATE_V1.encode(aggregate))
-        if report_closure.publishes(ReportSelector.SLIDES):
-            if aggregate is None:
-                raise ApplicationError("slides requires an aggregate artifact")
-            projected = select_slides(aggregate, context)
-            if not projected.is_valid or projected.value is None:
-                raise ContractValidationError(
-                    projected.diagnostics, "invalid slide contract"
-                )
-            slide_selection = projected.value
-            if committee_yaml_path is not None:
-                previous = committee_yaml.load(committee_yaml_path)
-                merged_rows, committee_document = merge_committee(
-                    previous, slide_selection.artifact.records
-                )
-                slide_selection = SlideSelection(
-                    artifact=Artifact(
-                        contract=slide_selection.artifact.contract,
-                        schema_version=slide_selection.artifact.schema_version,
-                        run_id=slide_selection.artifact.run_id,
-                        records=merged_rows,
-                    ),
-                    excluded_by_reason=slide_selection.excluded_by_reason,
-                    committee_document=committee_document,
-                )
-                checked = SLIDES_V1.validate(slide_selection.artifact, context)
-                if not checked.is_valid:
-                    raise ContractValidationError(
-                        checked.diagnostics, "invalid slide contract"
-                    )
-            selected.append(SLIDES_V1.encode(slide_selection.artifact))
-        return selected, slide_selection
+        return prepare_artifacts_pipeline(
+            context,
+            acquisitions,
+            prepared_by_selector,
+            report_closure,
+            catalog,
+            committee_yaml_path,
+            committee_store,
+        )

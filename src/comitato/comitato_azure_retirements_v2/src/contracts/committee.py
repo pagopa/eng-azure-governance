@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from typing import Any
+from enum import StrEnum
 
 from ..domain.links import is_azure_portal_link
 from .date_presentation import (
@@ -10,6 +11,28 @@ from .date_presentation import (
     format_italian_date_text,
 )
 from .slides_v1 import DATE_MEANING_TYPES, SlideRecord
+
+
+class CommitteeMergeAction(StrEnum):
+    NEW = "NEW"
+    UNCHANGED = "UNCHANGED"
+    RESET_ON_SOURCE_CHANGE = "RESET_ON_SOURCE_CHANGE"
+    DROPPED = "DROPPED"
+
+
+def classify_committee_merge_action(
+    previous_documents: Mapping[str, Any],
+    row: Mapping[str, str],
+) -> CommitteeMergeAction:
+    item_id = str(row.get("id_elemento", ""))
+    previous = previous_documents.get(item_id)
+    if previous is None:
+        return CommitteeMergeAction.NEW
+    previous = previous if isinstance(previous, Mapping) else {}
+    description = str(row.get("descrizione_originale_completa", ""))
+    if str(previous.get("descrizione_originale_completa", "")) != description:
+        return CommitteeMergeAction.RESET_ON_SOURCE_CHANGE
+    return CommitteeMergeAction.UNCHANGED
 
 
 def _committee_text(previous: Mapping[str, Any], name: str) -> str:
@@ -49,12 +72,13 @@ def merge(
     )
     for row in rows:
         item_id = row["id_elemento"]
+        action = classify_committee_merge_action(old, row)
         previous = old.get(item_id, {})
         previous = previous if isinstance(previous, Mapping) else {}
         description = str(row.get("descrizione_originale_completa", ""))
         committee_description = _committee_text(previous, "comitato_descrizione")
         committee_sources = previous.get("comitato_fonti", [])
-        if str(previous.get("descrizione_originale_completa", "")) != description:
+        if action is CommitteeMergeAction.RESET_ON_SOURCE_CHANGE:
             committee_description = ""
             committee_sources = []
             committee_date = ""

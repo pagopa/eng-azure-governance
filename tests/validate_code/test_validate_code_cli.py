@@ -26,6 +26,7 @@ def test_catalog_exposes_azure_groups_from_another_directory(tmp_path):
     result = invoke("--list", cwd=tmp_path)
     assert result.returncode == 0, result.stderr
     assert "retirements-v2" in result.stdout
+    assert "python-typecheck" in result.stdout
     assert "azure-policy" in result.stdout
     assert "identity" in result.stdout
     assert "governance-contracts" in result.stdout

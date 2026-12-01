@@ -7,7 +7,7 @@ from dataclasses import dataclass
 from datetime import date
 from hashlib import sha256
 
-from ..domain.dates import CommitteeWindow
+from ..domain.dates import CommitteeWindow, DateStatus
 from ..domain.diagnostics import Diagnostic, ValidationResult
 from .aggregate_v1 import AGGREGATE_V1
 from .model import Artifact
@@ -130,16 +130,16 @@ def select_slides(aggregate: Artifact, context) -> ValidationResult:
             continue
         days_overdue = ""
         if not dates:
-            status = "Data non disponibile"
+            status = DateStatus.DATA_NOT_AVAILABLE.value
         elif len(dates) > 1:
-            status = "Date discordanti"
+            status = DateStatus.CONFLICTING_DATES.value
         elif date.fromisoformat(primary_date) < context.as_of_date:
-            status = "Scaduta"
+            status = DateStatus.EXPIRED.value
             days_overdue = str(
                 (context.as_of_date - date.fromisoformat(primary_date)).days
             )
         else:
-            status = "In scadenza"
+            status = DateStatus.UPCOMING.value
         item_id = "azure-retirement:v2:" + sha256(key.encode("utf-8")).hexdigest()
         record = SlideRecord.from_group(
             tuple(rows),

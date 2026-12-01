@@ -5,7 +5,7 @@ import shutil
 import tempfile
 from collections.abc import Callable, Mapping
 from contextlib import ExitStack
-from dataclasses import asdict, dataclass, is_dataclass, replace
+from dataclasses import dataclass, fields, is_dataclass, replace
 from hashlib import sha256
 from pathlib import Path, PurePosixPath
 from typing import Any
@@ -164,7 +164,7 @@ def _manifest(
             "source_records": acquisition.receipt.source_records,
             "normalized_records": len(acquisition.records),
             "accounting": [
-                asdict(item) if is_dataclass(item) else dict(item)
+                _json_safe(item) if is_dataclass(item) else dict(item)
                 for item in getattr(acquisition, "accounting", ())
             ],
         }
@@ -243,7 +243,10 @@ def _manifest(
 
 def _json_safe(value: Any) -> Any:
     if is_dataclass(value):
-        return _json_safe(asdict(value))
+        return {
+            field.name: _json_safe(getattr(value, field.name))
+            for field in fields(value)
+        }
     if isinstance(value, Mapping):
         return {str(key): _json_safe(item) for key, item in value.items()}
     if isinstance(value, (list, tuple)):

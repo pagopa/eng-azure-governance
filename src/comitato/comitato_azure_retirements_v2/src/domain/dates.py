@@ -7,7 +7,14 @@ import re
 from calendar import monthrange
 from dataclasses import dataclass
 from datetime import date
-from enum import Enum
+from enum import Enum, StrEnum
+
+
+class DateStatus(StrEnum):
+    DATA_NOT_AVAILABLE = "Data non disponibile"
+    CONFLICTING_DATES = "Date discordanti"
+    EXPIRED = "Scaduta"
+    UPCOMING = "In scadenza"
 
 
 def add_calendar_months(value: date, months: int) -> date:

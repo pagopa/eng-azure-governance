@@ -202,6 +202,55 @@ def test_gatekeeper_leaf_is_registered_as_static_check():
     assert "gatekeeper-policy-tests" in runner.STATIC_CHECKS
 
 
+def test_python_typecheck_leaf_is_registered_as_static_check():
+    assert "python-typecheck" in runner.STATIC_CHECKS
+
+
+def test_python_typecheck_invokes_pyright_with_repo_config(tmp_path, monkeypatch):
+    (tmp_path / "pyrightconfig.json").write_text(
+        '{"typeCheckingMode":"standard"}',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr(
+        runner.shutil,
+        "which",
+        lambda name: "/fake/node" if name == "node" else None,
+    )
+    monkeypatch.setattr(
+        runner.importlib.util,
+        "find_spec",
+        lambda name: object() if name == "pyright" else None,
+    )
+    commands = record_gator_commands(monkeypatch)
+    context = RunContext(tmp_path, tmp_path / "scratch", False, True)
+
+    assert runner._python_typecheck(context) == 0
+    assert commands == [
+        (
+            [
+                runner.sys.executable,
+                "-m",
+                "pyright",
+                "--pythonpath",
+                runner.sys.executable,
+                "-p",
+                str(tmp_path / "pyrightconfig.json"),
+            ],
+            {"cwd": tmp_path},
+        )
+    ]
+
+
+def test_python_typecheck_fails_when_node_is_missing(tmp_path, monkeypatch):
+    monkeypatch.setattr(runner.shutil, "which", lambda name: None)
+    assert (
+        runner._python_typecheck(
+            RunContext(tmp_path, tmp_path / "scratch", False, True)
+        )
+        != 0
+    )
+
+
 def test_gatekeeper_leaf_fails_when_gator_is_missing(tmp_path, monkeypatch):
     write_gator_repository(tmp_path)
     monkeypatch.setattr(runner.shutil, "which", lambda name: None)

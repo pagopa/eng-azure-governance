@@ -4,7 +4,7 @@ import csv
 import io
 import json
 from collections.abc import Iterable, Mapping
-from dataclasses import asdict, is_dataclass
+from dataclasses import fields, is_dataclass
 from typing import Any
 
 
@@ -26,8 +26,13 @@ def decode_jsonl(data: bytes) -> tuple[Any, ...]:
 def _row_mapping(row: Any) -> Mapping[str, Any]:
     if isinstance(row, Mapping):
         return row
+    pairs = getattr(row, "values", None)
+    if isinstance(pairs, tuple) and all(
+        isinstance(pair, tuple) and len(pair) == 2 for pair in pairs
+    ):
+        return dict(pairs)
     if is_dataclass(row):
-        return asdict(row)
+        return {field.name: getattr(row, field.name) for field in fields(row)}
     raise TypeError(f"contract row must be a mapping or dataclass, got {type(row)!r}")
 
 
