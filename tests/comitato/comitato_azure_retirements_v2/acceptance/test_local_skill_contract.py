@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import os
 import subprocess
+import sys
 from pathlib import Path
 
 import yaml
@@ -125,7 +126,7 @@ def test_offline_launcher_replay_refresh_is_published_and_preserves_yaml(
 
     completed = subprocess.run(
         [
-            str(COMPONENT_ROOT / ".venv/bin/python"),
+            sys.executable,
             str(COMPONENT_ROOT / "comitato-azure-retirements-v2.py"),
             "--replay-bundle",
             str(bundle),
