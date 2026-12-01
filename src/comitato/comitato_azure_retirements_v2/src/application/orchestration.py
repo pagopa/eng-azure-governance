@@ -1,9 +1,9 @@
 from __future__ import annotations
 
-import re
 import csv
 import io
 import json
+import re
 from collections.abc import Mapping
 from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from dataclasses import dataclass, field
@@ -54,15 +54,17 @@ from ..reports.model import PreparedRawReport
 from ..reports.service_health.normalize import (
     prepare_service_health_report,
 )
+from .pipeline import (
+    prepare_artifacts as prepare_artifacts_pipeline,
+)
+from .pipeline import (
+    validate_catalog_coverage as validate_catalog_coverage_pipeline,
+)
 from .saved_inputs import (
     json_safe,
     saved_acquisition,
     saved_catalog,
     saved_service_health_evidence,
-)
-from .pipeline import (
-    prepare_artifacts as prepare_artifacts_pipeline,
-    validate_catalog_coverage as validate_catalog_coverage_pipeline,
 )
 
 

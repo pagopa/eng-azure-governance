@@ -2,8 +2,8 @@ from __future__ import annotations
 
 import json
 from dataclasses import dataclass
-from typing import Any, Callable, Mapping
 from enum import StrEnum
+from typing import Any, Callable, Mapping
 
 from ..contracts.model import EncodedArtifact
 from ..domain.diagnostics import Diagnostic

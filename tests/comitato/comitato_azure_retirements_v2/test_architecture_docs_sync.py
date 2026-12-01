@@ -9,7 +9,6 @@ from src.comitato.comitato_azure_retirements_v2.src.publication.model import (
     PublicationState,
 )
 
-
 COMPONENT = (
     Path(__file__).resolve().parents[3] / "src/comitato/comitato_azure_retirements_v2"
 )

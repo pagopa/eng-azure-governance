@@ -17,7 +17,6 @@ from tests.comitato.comitato_azure_retirements_v2.acceptance.harness import (
     run_scenario,
 )
 
-
 FIXTURES = Path(__file__).parent.parent / "fixtures"
 REPOSITORY_ROOT = Path(__file__).resolve().parents[4]
 COMPONENT_ROOT = REPOSITORY_ROOT / "src/comitato/comitato_azure_retirements_v2"

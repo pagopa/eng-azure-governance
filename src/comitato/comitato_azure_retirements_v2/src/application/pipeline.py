@@ -12,8 +12,11 @@ from ..contracts.aggregate_v1 import build_aggregate
 from ..contracts.committee import merge as merge_committee
 from ..contracts.model import Artifact, EncodedArtifact
 from ..contracts.slides_projection import SlideSelection, select_slides
-from ..domain.errors import ApplicationError, ContractValidationError
-from ..domain.errors import PlatformCoverageError
+from ..domain.errors import (
+    ApplicationError,
+    ContractValidationError,
+    PlatformCoverageError,
+)
 from ..domain.execution import ReportSelector, RunContext
 from ..domain.platforms import PlatformCatalogSnapshot
 from ..ports import CommitteeStore

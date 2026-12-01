@@ -22,7 +22,6 @@ from tests.comitato.comitato_azure_retirements_v2.acceptance.harness import (
     run_scenario,
 )
 
-
 FIXTURES = Path(__file__).parent.parent / "fixtures"
 SCENARIO = "s01_explicitly_correlated"
 

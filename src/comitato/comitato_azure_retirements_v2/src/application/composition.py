@@ -13,12 +13,12 @@ from ..adapters.azure.arm_http import ArmHttpClient
 from ..adapters.azure.azure_auth import AzureCliTokenProvider
 from ..adapters.azure.resource_graph_api import ResourceGraphApiSource
 from ..adapters.azure.resource_health_api import ResourceHealthApiSource
-from ..adapters.azure.subscription_api import SubscriptionApiSource
 from ..adapters.azure.service_health_evidence import (
     AzureServiceHealthEvidenceSource,
 )
-from ..adapters.filesystem.arm_cache import ArmResponseCache
+from ..adapters.azure.subscription_api import SubscriptionApiSource
 from ..adapters.filesystem import committee_yaml
+from ..adapters.filesystem.arm_cache import ArmResponseCache
 from ..adapters.filesystem.platform_catalog_yaml import YamlPlatformCatalogSource
 from ..adapters.filesystem.publication import FilesystemAtomicPublicationStore
 from ..config import RuntimeConfig

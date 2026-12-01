@@ -9,12 +9,12 @@ from typing import Any
 
 from ...acquisition.evidence import ObservationAccounting
 from ...acquisition.model import SourceAcquisition
+from ...contracts.model import Artifact
+from ...domain.diagnostics import Diagnostic, ValidationResult
 from ...domain.errors import (
     ApplicationError,
     ContractValidationError,
 )
-from ...contracts.model import Artifact
-from ...domain.diagnostics import Diagnostic, ValidationResult
 from ...domain.evidence import ServiceHealthSupplementalEvidence
 from ...domain.execution import ReportSelector, RunContext
 from ..model import PreparedRawReport, ReportDefinition

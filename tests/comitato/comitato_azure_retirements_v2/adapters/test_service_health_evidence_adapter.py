@@ -6,12 +6,12 @@ from typing import Any
 
 import pytest
 
-from src.comitato.comitato_azure_retirements_v2.src.adapters.azure.service_health_evidence import (
-    AzureServiceHealthEvidenceSource,
-)
 from src.comitato.comitato_azure_retirements_v2.src.acquisition.model import (
     AcquisitionReceipt,
     SourceAcquisition,
+)
+from src.comitato.comitato_azure_retirements_v2.src.adapters.azure.service_health_evidence import (
+    AzureServiceHealthEvidenceSource,
 )
 from src.comitato.comitato_azure_retirements_v2.src.domain.errors import (
     ApplicationError,
@@ -24,7 +24,6 @@ from src.comitato.comitato_azure_retirements_v2.src.domain.execution import (
     RunRequest,
     Scope,
 )
-
 
 SUBSCRIPTION_ID = "sub-a"
 RESOURCE_ID = (

@@ -3,7 +3,6 @@ from __future__ import annotations
 import ast
 from pathlib import Path
 
-
 COMPONENT_ROOT = (
     Path(__file__).resolve().parents[3] / "src/comitato/comitato_azure_retirements_v2"
 )
@@ -145,7 +144,11 @@ def test_shared_error_reexports_keep_class_identity() -> None:
     )
     from src.comitato.comitato_azure_retirements_v2.src.application.orchestration_errors import (
         ApplicationError as ReexportedApplicationError,
+    )
+    from src.comitato.comitato_azure_retirements_v2.src.application.orchestration_errors import (
         ContractValidationError as ReexportedContractValidationError,
+    )
+    from src.comitato.comitato_azure_retirements_v2.src.application.orchestration_errors import (
         PlatformCoverageError as ReexportedPlatformCoverageError,
     )
     from src.comitato.comitato_azure_retirements_v2.src.domain.errors import (

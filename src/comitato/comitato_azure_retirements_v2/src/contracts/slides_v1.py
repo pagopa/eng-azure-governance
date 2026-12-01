@@ -11,11 +11,11 @@ from openpyxl import Workbook, load_workbook
 from openpyxl.utils.exceptions import InvalidFileException
 
 from ..domain.diagnostics import Diagnostic, ValidationResult
+from ._base import TsvContract
 from .date_presentation import (
     detect_slash_date_style,
     format_italian_date_text,
 )
-from ._base import TsvContract
 from .model import Artifact, EncodedArtifact
 
 HEADER = (

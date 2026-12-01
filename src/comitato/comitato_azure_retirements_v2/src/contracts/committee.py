@@ -1,8 +1,8 @@
 from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
-from typing import Any
 from enum import StrEnum
+from typing import Any
 
 from ..domain.links import is_azure_portal_link
 from .date_presentation import (
