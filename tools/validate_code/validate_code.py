@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import os
 import re
 import shlex
@@ -205,6 +206,33 @@ def _python_lint(context: RunContext) -> int:
     )
 
 
+def _python_typecheck(context: RunContext) -> int:
+    node = shutil.which("node")
+    if node is None:
+        print("node is required for python-typecheck", file=sys.stderr)
+        return 1
+    if importlib.util.find_spec("pyright") is None:
+        print("pyright is required for python-typecheck", file=sys.stderr)
+        return 1
+    config = context.root / "pyrightconfig.json"
+    if not config.is_file():
+        print(f"Pyright config is missing: {config}", file=sys.stderr)
+        return 1
+    return run_command(
+        context,
+        [
+            sys.executable,
+            "-m",
+            "pyright",
+            "--pythonpath",
+            sys.executable,
+            "-p",
+            str(config),
+        ],
+        cwd=context.root,
+    )
+
+
 STATIC_CHECKS = OrderedDict(
     (
         ("actionlint", StaticCheck("actionlint", _actionlint)),
@@ -218,6 +246,7 @@ STATIC_CHECKS = OrderedDict(
             StaticCheck("python-static-analysis", _python_compile),
         ),
         ("python-lint", StaticCheck("python-lint", _python_lint)),
+        ("python-typecheck", StaticCheck("python-typecheck", _python_typecheck)),
         (
             "gatekeeper-policy-tests",
             StaticCheck("gatekeeper-policy-tests", _gatekeeper_policy_tests),
