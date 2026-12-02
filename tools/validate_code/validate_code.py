@@ -282,7 +282,10 @@ PYTHON_SHARDS = OrderedDict(
 
 TERRAFORM_LANES = OrderedDict(
     (
-        ("azure-policy", TerraformLane("azure-policy", ("src/azure-policy",))),
+        (
+            "azure-policy",
+            TerraformLane("azure-policy", ("src/azure-policy", "src/custom-roles")),
+        ),
         ("identity", TerraformLane("identity", (".identity",))),
     )
 )

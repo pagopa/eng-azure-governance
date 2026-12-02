@@ -33,7 +33,7 @@ No diagram is provided here because the repository-wide policy and workflow rela
 ## Project structure
 
 - `.identity` owns the separately managed production identity, repository federation, Azure role grants, and Terraform state.
-- `src/azure-policy/01_custom_roles` contains custom role definitions and is the first governance stage.
+- `src/custom-roles` contains custom role definitions and is the first governance stage.
 - `src/azure-policy/02_policy_*` contains policy families, each with its own Terraform root and state configuration.
 - `src/azure-policy/03_policy_set` composes policy definitions into initiatives.
 - `src/azure-policy/04_policy_assignments` assigns policy definitions and initiatives to management groups or subscriptions.
@@ -43,13 +43,13 @@ No diagram is provided here because the repository-wide policy and workflow rela
 
 ## Terraform
 
-Apply the numbered governance roots in `01` through `04` order. Each root owns a `terraform.sh` wrapper, but argument and backend layouts differ; run the local wrapper from its root.
+Apply the custom-role root first, followed by the numbered policy roots from `02` through `04`. Each root owns a `terraform.sh` wrapper, but argument and backend layouts differ; run the local wrapper from its root.
 
 ### How to use it
 
 ```bash
-cd src/azure-policy/01_custom_roles
-./terraform.sh plan
+cd src/custom-roles
+./terraform.sh plan org
 ```
 
 ### Identity root
@@ -127,7 +127,7 @@ Repository centrale per le Azure Policy d’organizzazione; definisce ruoli RBAC
 
 ### Cartelle
 
-- `src/azure-policy/01_custom_roles`: ruoli RBAC custom (JSON) per abilitare permessi minimi.
+- `src/custom-roles`: ruoli RBAC custom per abilitare permessi minimi.
 - `src/azure-policy/02_policy_*`: set di policy per dominio (es. networking, db, storage) con definizioni e parametri.
 - `src/azure-policy/03_policy_set`: iniziative (PolicySet) che aggregano policy correlate con parametri predefiniti.
 - `src/azure-policy/04_policy_assignments`: assignment verso Management Group con scope e parametri di iniziative/policy.

@@ -4,7 +4,7 @@ This Terraform root defines the custom Azure RBAC roles used by PagoPA governanc
 
 ## Purpose
 
-Use this directory for subscription-level custom role definitions. The checked-in `01_*.tf` files contain the role resources, while `99_variables.tf` supplies the subscription input and `99_data_source.tf` resolves the `pagopa` management group. Start with the role file that owns the required permission change, then use the local `terraform.sh` wrapper for the supported Terraform lifecycle actions.
+Use this directory for subscription-level custom role definitions. Each checked-in `01_*.tf` file contains one role resource, while `99_variables.tf` supplies the subscription input and `00_data.tf` resolves the `pagopa` management group. Start with the role file that owns the required permission change, then use the local `terraform.sh` wrapper for the supported Terraform lifecycle actions.
 
 ### PagoPA IaC Reader
 
@@ -18,6 +18,17 @@ From this directory, run non-remote Terraform validation:
 terraform fmt -check .
 terraform init -backend=false -lockfile=readonly
 terraform validate -no-color
+```
+
+Run lifecycle actions with the `org` environment. The wrapper selects the Azure
+CLI subscription from `env/org/backend.ini`, supplies the remote backend with
+`env/org/backend.tfvars`, and supplies Terraform variables with
+`env/org/terraform.tfvars`:
+
+```bash
+./terraform.sh init org
+./terraform.sh plan org
+./terraform.sh apply org
 ```
 
 No diagram is provided because this directory is a single Terraform role root and the generated reference below enumerates its roles, inputs, and outputs more precisely than a separate relationship diagram.

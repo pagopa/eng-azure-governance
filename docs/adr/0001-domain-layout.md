@@ -21,10 +21,10 @@ The closed promotion test is applied to each candidate area below. `Yes` verdict
 | Represented differently from neighbouring areas | Yes | `src/azure-policy/02_policy_api_management/`, `src/azure-policy/03_policy_set/`, `src/azure-policy/04_policy_assignments/` |
 | Serves a different audience | Not evidenced | Repository ownership is shared and no separate audience contract is checked in. |
 | Uses a different tool set | No | Azure Governance and Identity both use Terraform and AzureRM. |
-| Lives in a separate code base, state file, or schema | Yes | `src/azure-policy/01_custom_roles/backend.ini`, `src/azure-policy/03_policy_set/backend.ini`, `src/azure-policy/04_policy_assignments/env/org/backend.tfvars` |
+| Lives in a separate code base, state file, or schema | Yes | `src/custom-roles/env/org/backend.tfvars`, `src/azure-policy/03_policy_set/backend.ini`, `src/azure-policy/04_policy_assignments/env/org/backend.tfvars` |
 | Follows a separate delivery process | Yes | `README.md`, `CONTRIBUTING.md`, `.github/workflows/terraform_drift.yml` |
 | Can be delivered independently | Yes | Numbered roots own separate wrappers and backend configuration. |
-| Another area depends on it directionally | Yes | `.identity/02_identity_prod_auth.tf` references roles defined in `src/azure-policy/01_custom_roles/`. |
+| Another area depends on it directionally | Yes | `.identity/02_identity_prod_auth.tf` references roles defined in `src/custom-roles/`. |
 
 Recorded count: 6.
 
