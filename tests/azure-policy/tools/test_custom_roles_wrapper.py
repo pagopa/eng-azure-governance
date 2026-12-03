@@ -3,12 +3,9 @@ import re
 import subprocess
 from pathlib import Path
 
-
 REPOSITORY = Path(__file__).resolve().parents[3]
 WRAPPER = REPOSITORY / "src/custom-roles/terraform.sh"
-ORG_SUBSCRIPTION_VARS = (
-    REPOSITORY / "src/custom-roles/env/org/terraform.tfvars"
-)
+ORG_SUBSCRIPTION_VARS = REPOSITORY / "src/custom-roles/env/org/terraform.tfvars"
 ASSIGNMENTS_ORG_SOURCE = (
     REPOSITORY / "src/azure-policy/04_policy_assignments/01_pagopa.tf"
 )
@@ -22,7 +19,7 @@ def write_stub(bin_dir: Path, name: str) -> None:
     stub = bin_dir / name
     stub.write_text(
         "#!/usr/bin/env bash\n"
-        "printf '%s\\n' \"$0 $*\" >> \"$COMMAND_LOG\"\n"
+        'printf \'%s\\n\' "$0 $*" >> "$COMMAND_LOG"\n'
         'if [[ "$(basename "$0")" == "az" && "$*" == *"account show"* ]]; then\n'
         '  printf "%s\\n" "00000000-0000-0000-0000-000000000000"\n'
         "fi\n",
