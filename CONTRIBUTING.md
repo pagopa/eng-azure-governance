@@ -14,7 +14,7 @@
 
 Changes must be applied in folder number order:
 
-1. `src/azure-policy/01_custom_roles` - RBAC role definitions
+1. `src/custom-roles` - RBAC role definitions
 2. `src/azure-policy/02_policy_*` - Policy definitions
 3. `src/azure-policy/03_policy_set` - Policy initiatives
 4. `src/azure-policy/04_policy_assignments` - Assignments
@@ -34,7 +34,7 @@ Changes must be applied in folder number order:
 
 ### Adding Custom Roles
 
-1. Create in `src/azure-policy/01_custom_roles/`
+1. Create one Terraform file per role in `src/custom-roles/`
 2. Follow least privilege principle
 3. Document permission justifications
 

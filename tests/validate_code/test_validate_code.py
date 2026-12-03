@@ -37,9 +37,10 @@ def test_terraform_families_are_separate_parallel_units(tmp_path, monkeypatch):
     write_configuration(tmp_path, "src/azure-policy/02_policy_networking")
     write_configuration(tmp_path, "src/azure-policy/04_policy_assignments")
     write_configuration(tmp_path, "src/azure-policy/04_policy_assignments/modules/dev")
+    write_configuration(tmp_path, "src/custom-roles")
     args = runner._parser().parse_args(["terraform", "--lane", "azure-policy"])
     units = runner._make_units(tmp_path, "terraform", args)
-    assert len(units) == 2, "Independent Azure policy families must run in parallel"
+    assert len(units) == 3, "Independent Terraform families must run in parallel"
     captured = []
 
     def record_roots(context, roots, *, lane_name):
@@ -51,7 +52,7 @@ def test_terraform_families_are_separate_parallel_units(tmp_path, monkeypatch):
     for unit in units:
         assert unit.parallelizable
         assert unit.run(context) == 0
-    assert len(captured) == len(set(captured)) == 3
+    assert len(captured) == len(set(captured)) == 4
 
 
 def test_failed_terraform_init_does_not_run_validate_or_test(tmp_path, monkeypatch):

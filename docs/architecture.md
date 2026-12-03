@@ -11,7 +11,7 @@ The Azure Retirement v2 component has a local architecture and agent guide:
 
 ## 2. System overview
 
-Azure Governance defines custom roles, policy definitions, policy sets, and assignments in numbered Terraform roots.
+Azure Governance defines custom roles in a dedicated Terraform root, followed by policy definitions, policy sets, and assignments in numbered roots.
 Identity provisions the production user-assigned identity, GitHub environment federation, and Azure role grants in separate Terraform state.
 The Eng FinOps Platform Catalog maps subscriptions to platforms under a versioned YAML schema and records an optional tenant ID.
 Azure Retirement Intelligence collects Azure evidence with the v2 runtime and consumes active platform mappings while producing review artifacts.
@@ -37,7 +37,7 @@ The diagram shows the two evidenced cross-domain edges: governance-defined role 
 
 | Area | Current architecture | Intended architecture | Status | Evidence |
 | --- | --- | --- | --- | --- |
-| Azure Governance | Numbered Terraform roots define roles, policy families, policy sets, and assignments. | No separate intended architecture is documented; preserve the current stage separation. | Documented | `README.md`, `src/azure-policy/01_custom_roles/`, `src/azure-policy/02_policy_*`, `src/azure-policy/03_policy_set/`, `src/azure-policy/04_policy_assignments/` |
+| Azure Governance | A dedicated custom-role root and numbered Terraform roots define roles, policy families, policy sets, and assignments. | No separate intended architecture is documented; preserve the current stage separation. | Documented | `README.md`, `src/custom-roles/`, `src/azure-policy/02_policy_*`, `src/azure-policy/03_policy_set/`, `src/azure-policy/04_policy_assignments/` |
 | Identity | A hidden Terraform root provisions the production identity, GitHub environment federation, and Azure role grants in independent state. | No separate intended architecture is documented. | Evidenced | `.identity/00_main.tf`, `.identity/02_identity_prod.tf`, `.identity/02_identity_prod_auth.tf`, `.identity/env/prod/backend.tfvars` |
 | Eng FinOps Platform Catalog | A versioned YAML catalog maps Azure subscriptions to organizational platforms and is read by the retirement runtime by subscription ID. | No separate intended architecture is documented. | Accepted | `src/_source_of_truth/README.md`, `src/_source_of_truth/eng-finops-platforms.yaml`, `src/comitato/comitato_azure_retirements_v2/src/adapters/filesystem/platform_catalog_yaml.py`, [ADR-0003](adr/0003-catalog-matching-keys.md) |
 | Azure Retirement Intelligence | The v2 Python runtime collects, normalizes, and projects retirement evidence. | No separate intended architecture is documented; preserve the runtime contracts and explicit diagnostics. | Documented | `src/comitato/comitato_azure_retirements_v2/README.md` |
@@ -46,7 +46,7 @@ The diagram shows the two evidenced cross-domain edges: governance-defined role 
 
 | Area | Technology | Status | Evidence |
 | --- | --- | --- | --- |
-| Governance definitions | Terraform and AzureRM resources | Evidenced | `src/azure-policy/01_custom_roles/`, `src/azure-policy/02_policy_api_management/`, `src/azure-policy/03_policy_set/`, `src/azure-policy/04_policy_assignments/`, `.terraform-version` |
+| Governance definitions | Terraform and AzureRM resources | Evidenced | `src/custom-roles/`, `src/azure-policy/02_policy_api_management/`, `src/azure-policy/03_policy_set/`, `src/azure-policy/04_policy_assignments/`, `.terraform-version` |
 | Workload identity | Terraform with AzureRM and AzureAD providers | Evidenced | `.identity/00_main.tf`, `.identity/.terraform.lock.hcl` |
 | Platform catalog | YAML schema with a Python reader in the retirement runtime | Evidenced | `src/_source_of_truth/eng-finops-platforms.yaml`, `src/comitato/comitato_azure_retirements_v2/src/adapters/filesystem/platform_catalog_yaml.py` |
 | Governance automation | Bash, Azure CLI, GitHub Actions | Evidenced | `src/scripts/*.sh`, `.github/workflows/` |
@@ -58,7 +58,7 @@ The diagram shows the two evidenced cross-domain edges: governance-defined role 
 | Path | Responsibility | Notes |
 | --- | --- | --- |
 | `.identity/` | Provisions the production workload identity, federation, and Azure role grants. | Independent Terraform backend and wrapper. |
-| `src/azure-policy/01_custom_roles/` | Defines custom Azure RBAC roles. | First numbered governance stage. |
+| `src/custom-roles/` | Defines custom Azure RBAC roles. | First governance stage. |
 | `src/azure-policy/02_policy_*/` | Defines service- or concern-specific Azure Policy families. | Each family has its own Terraform wrapper and state configuration. |
 | `src/azure-policy/03_policy_set/` | Groups policy definitions into initiatives. | Reads the governance hierarchy and composes policy sets. |
 | `src/azure-policy/04_policy_assignments/` | Assigns policy controls to governance scopes. | Final numbered governance stage. |
@@ -79,8 +79,8 @@ runs the v2 tests in their own hash-locked environment.
 
 ## 6. Architectural boundaries
 
-- **Governance definitions to Azure state - downstream:** Terraform roots describe Azure roles, policies, initiatives, and assignments; workflows and wrappers execute the changes. Evidence: `src/azure-policy/01_custom_roles/`, `src/azure-policy/02_policy_*`, `src/azure-policy/03_policy_set/`, `src/azure-policy/04_policy_assignments/`, `.github/workflows/`.
-- **Azure Governance to Identity - downstream:** Identity grants reference the governance-defined `PagoPA Policy Reader` and `PagoPA Policy Remediator` roles by stable name. Evidence: `src/azure-policy/01_custom_roles/01_policy_reader.tf`, `src/azure-policy/01_custom_roles/01_policy_remediator.tf`, `.identity/02_identity_prod_auth.tf`.
+- **Governance definitions to Azure state - downstream:** Terraform roots describe Azure roles, policies, initiatives, and assignments; workflows and wrappers execute the changes. Evidence: `src/custom-roles/`, `src/azure-policy/02_policy_*`, `src/azure-policy/03_policy_set/`, `src/azure-policy/04_policy_assignments/`, `.github/workflows/`.
+- **Azure Governance to Identity - downstream:** Identity grants reference the governance-defined `PagoPA Policy Reader` and `PagoPA Policy Remediator` roles by stable name. Evidence: `src/custom-roles/01_policy_reader.tf`, `src/custom-roles/01_policy_remediator.tf`, `.identity/02_identity_prod_auth.tf`.
 - **Identity root to Azure identity state - downstream:** the root provisions a user-assigned identity, repository federation, and role grants through its own backend. Evidence: `.identity/00_main.tf`, `.identity/02_identity_prod.tf`, `.identity/02_identity_prod_auth.tf`, `.identity/env/prod/backend.tfvars`.
 - **Governance workflows to Azure - downstream:** drift detection and remediation authenticate with Azure and operate on policy state. Evidence: `.github/workflows/terraform_drift.yml`, `.github/workflows/policy_remediation.yml`, `src/scripts/policy_remediation.sh`.
 - **Eng FinOps Platform Catalog to retirement runtime - downstream:** the runtime loads active subscription-to-platform mappings from the canonical catalog, matching by subscription ID as recorded in ADR-0003. Evidence: `src/_source_of_truth/eng-finops-platforms.yaml`, `src/comitato/comitato_azure_retirements_v2/src/adapters/filesystem/platform_catalog_yaml.py`.
@@ -98,14 +98,14 @@ runs the v2 tests in their own hash-locked environment.
 
 ### Allowed direction
 
-- Governance changes flow from custom roles to policy definitions, initiatives, and assignments in numbered apply order; later roots consume earlier remote state where declared.
+- Governance changes flow from custom roles to policy definitions, initiatives, and assignments; later numbered roots start at `02` and consume earlier remote state where declared.
 - Identity grants may reference existing governance-defined custom roles by stable name.
 - Active platform mappings flow from the canonical catalog into retirement aggregate and slide artifacts.
 - Azure retirement evidence flows from Azure source APIs through the runtime to documented review artifacts.
 
 ### Avoid / forbidden
 
-- Keep Identity grants in `.identity` and custom role definitions in `src/azure-policy/01_custom_roles/`; changing that boundary requires a new architectural decision. Evidence: `README.md`, `docs/adr/0001-domain-layout.md`.
+- Keep Identity grants in `.identity` and custom role definitions in `src/custom-roles/`; changing that boundary requires a new architectural decision. Evidence: `README.md`, `docs/adr/0001-domain-layout.md`.
 - Match catalog entries by subscription ID. Never expose disabled or deleted entries as active mappings. Evidence: [ADR-0003](adr/0003-catalog-matching-keys.md), `docs/domain/eng-finops-platform-catalog/RULES.md`.
 - Do not infer Service Health resource impact from names, regions, or labels. Evidence: `src/comitato/comitato_azure_retirements_v2/README.md`.
 - Do not validate Terraform against a remote backend in the local pre-commit path. Evidence: `.github/workflows/_pre-commit.yml`, `.pre-commit-config.yaml`.
@@ -121,7 +121,7 @@ runs the v2 tests in their own hash-locked environment.
 ### Deployment/operations flow
 
 1. Terraform roots are operated through their local `terraform.sh` wrappers; no checked-in workflow applies the numbered roots or `.identity`.
-2. Terraform drift detection loops through the immediate directories under `src/` and `src/azure-policy/` that own a `terraform.sh` wrapper and invokes `./terraform.sh plan`.
+2. Terraform drift detection loops through the immediate directories under `src/` and `src/azure-policy/` that own a `terraform.sh` wrapper and invokes `./terraform.sh plan`; the `src/custom-roles/` root receives its required `org` environment.
 3. The policy remediation workflow authenticates to Azure and creates remediation tasks for non-compliant definitions in selected policy sets.
 4. The container app job workflow queries Azure Resource Graph and scales matching self-hosted-runner jobs to zero minimum executions.
 5. Failure notifications are sent through the configured Slack action in the operational workflows.
@@ -129,7 +129,7 @@ runs the v2 tests in their own hash-locked environment.
 ## 9. Configuration and environment
 
 - `.terraform-version` selects the Terraform version used by drift and local wrappers.
-- Governance Terraform roots use a root `backend.ini` or an environment directory, depending on the local wrapper; wrapper arguments are not uniform. Evidence: `src/azure-policy/01_custom_roles/backend.ini`, `src/azure-policy/01_custom_roles/terraform.sh`, `src/azure-policy/04_policy_assignments/env/org/`, `src/azure-policy/04_policy_assignments/terraform.sh`.
+- Governance Terraform roots use a root `backend.ini` or an environment directory, depending on the local wrapper; wrapper arguments are not uniform. Evidence: `src/custom-roles/env/org/`, `src/custom-roles/terraform.sh`, `src/azure-policy/04_policy_assignments/env/org/`, `src/azure-policy/04_policy_assignments/terraform.sh`.
 - `.identity/env/prod/` configures the independent Identity backend and variables; documentation does not reproduce checked-in identifiers.
 - `.python-version` selects Python `3.13.9` for the retirement launcher and CI.
 - `src/_source_of_truth/eng-finops-platforms.yaml` is the canonical catalog used during retirement aggregation.
@@ -151,7 +151,7 @@ runs the v2 tests in their own hash-locked environment.
 
 | Decision | Status | Evidence | Trade-off | Related ADR |
 | --- | --- | --- | --- | --- |
-| Separate governance controls into numbered role, policy, policy-set, and assignment roots. | Evidenced | `README.md`, `src/azure-policy/01_custom_roles/`, `src/azure-policy/02_policy_*`, `src/azure-policy/03_policy_set/`, `src/azure-policy/04_policy_assignments/` | Clear apply boundaries at the cost of many Terraform roots. | None |
+| Separate governance controls into a role root and numbered policy, policy-set, and assignment roots. | Evidenced | `README.md`, `src/custom-roles/`, `src/azure-policy/02_policy_*`, `src/azure-policy/03_policy_set/`, `src/azure-policy/04_policy_assignments/` | Clear apply boundaries at the cost of many Terraform roots. | None |
 | Provision the production workload identity and grants in an independent Terraform root. | Evidenced | `.identity/` | Isolates identity state at the cost of a separate execution path. | None |
 | Keep the platform catalog versioned and expose only active mappings to the runtime, keyed by subscription ID. | Accepted | `src/_source_of_truth/README.md`, `src/comitato/comitato_azure_retirements_v2/src/adapters/filesystem/platform_catalog_yaml.py` | Preserves lifecycle history while excluding inactive entries from current reporting. | [ADR-0003](adr/0003-catalog-matching-keys.md) |
 | Publish v2 retirement artifacts as one validated monthly bundle. | Documented | `src/comitato/comitato_azure_retirements_v2/README.md` | A failed run never alters the current bundle; a new run replaces the month whole. | None |

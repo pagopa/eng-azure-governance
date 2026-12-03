@@ -76,7 +76,11 @@ jobs:
             cd "$folder"
 
             result=0
-            ./terraform.sh plan -detailed-exitcode -lock=false || result=$?
+            if [ "$folder" == "custom-roles/" ]; then
+              ./terraform.sh plan org -detailed-exitcode -lock=false || result=$?
+            else
+              ./terraform.sh plan -detailed-exitcode -lock=false || result=$?
+            fi
 
             if [ "$result" -eq 2 ]; then
               echo "Terraform drift detected in $folder."
